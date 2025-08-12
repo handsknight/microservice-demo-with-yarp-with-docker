@@ -1,0 +1,176 @@
+version: "3.9"
+
+services:
+
+  nginx:
+    image: nginx:latest
+    container_name: nginx
+    ports:
+      - "5068:5068"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx/conf:/etc/nginx/conf.d:ro
+    depends_on:
+      - gateway
+    networks:
+      - backend
+
+
+
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Kinkin@123456#
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  gateway:
+    build:
+      context: ./Gateway
+      dockerfile: Dockerfile
+    ports:
+      - "5078:5078"
+    depends_on:
+      - orderservice
+      - productservice
+    environment:
+      ASPNETCORE_URLS: http://+:5078
+      ASPNETCORE_ENVIRONMENT: Development
+    networks:
+      - backend
+
+
+  productservice:
+    build:
+      context: ./ProductService
+      dockerfile: Dockerfile
+    ports:
+      - "5182:5182"
+    environment:
+      ASPNETCORE_URLS: http://+:5182
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=postgres;Username=postgres;Password=Kinkin@123456#;SearchPath=microservicedb
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+      
+  orderservice:
+    build:
+      context: ./OrderService
+      dockerfile: Dockerfile
+    ports:
+      - "5191:5191"
+    environment:
+      ASPNETCORE_URLS: http://+:5191
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=postgres;Username=postgres;Password=Kinkin@123456#;SearchPath=microservicedb
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pgdata:
+ 
+
+
+
+
+
+
+
+# services:
+
+#   nginx:
+#     image: nginx:latest
+#     container_name: nginx
+#     ports:
+#       - "5068:5068"
+#       - "443:443"
+#     volumes:
+#       - ./nginx/nginx/conf:/etc/nginx/conf.d:ro
+#     depends_on:
+#       - gateway
+#     networks:
+#       - backend
+
+#   postgres:
+#     image: postgres:15
+#     environment:
+#       POSTGRES_USER: postgres
+#       POSTGRES_PASSWORD: postgres
+#       POSTGRES_DB: appdb
+#     volumes:
+#       - pgdata:/var/lib/postgresql/data
+#     ports:
+#       - "5432:5432"
+#     networks:
+#       - backend
+
+#   gateway:
+#     build:
+#       context: ./Gateway
+#       dockerfile: Dockerfile
+#     ports:
+#       - "5078:5078"
+#     depends_on:
+#       - orderservice
+#       - productservice
+#     environment:
+#       ASPNETCORE_URLS: http://+:5078
+#       ASPNETCORE_ENVIRONMENT: Development
+#     networks:
+#       - backend
+    
+
+#   orderservice:
+#     build:
+#       context: ./OrderService
+#       dockerfile: Dockerfile
+#     ports:
+#       - "5191:5191"
+#     environment:
+#       ASPNETCORE_URLS: http://+:5191
+#       ASPNETCORE_ENVIRONMENT: Development
+#     networks:
+#       - backend
+
+#   productservice:
+#     build:
+#       context: ./ProductService
+#       dockerfile: Dockerfile
+#     ports:
+#       - "5182:5182"
+#     environment:
+#       ASPNETCORE_URLS: http://+:5182
+#       ASPNETCORE_ENVIRONMENT: Development
+#     networks:
+#       - backend
+
+# networks:
+#   backend:
+#     driver: bridge
+
+# volumes:
+#   pgdata:
